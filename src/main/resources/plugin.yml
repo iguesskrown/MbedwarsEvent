@@ -1,0 +1,41 @@
+name: MBedwarsEventHost
+version: '${project.version}'
+main: com.eventhost.mbedwars.EventHostPlugin
+api-version: '1.21'
+depend: [MBedwars]
+description: Event host management addon for Marcely's Bedwars
+
+commands:
+  event:
+    description: Create, manage, and join MBedwars hosted events
+    usage: /event <create|host|add|invite|accept|start>
+
+permissions:
+  mbedwarsevent.admin:
+    description: Full access to all MBedwars event host commands
+    default: op
+    children:
+      mbedwarsevent.create: true
+      mbedwarsevent.host: true
+      mbedwarsevent.add: true
+      mbedwarsevent.invite: true
+      mbedwarsevent.start: true
+      mbedwarsevent.accept: true
+  mbedwarsevent.create:
+    description: Allows creating an event with /event create
+    default: op
+  mbedwarsevent.host:
+    description: Allows adding hosts with /event host
+    default: op
+  mbedwarsevent.add:
+    description: Allows force-adding players with /event add
+    default: op
+  mbedwarsevent.invite:
+    description: Allows inviting players via chat with /event invite
+    default: op
+  mbedwarsevent.start:
+    description: Allows starting an event with /event start
+    default: op
+  mbedwarsevent.accept:
+    description: Allows accepting an event chat invite with /event accept
+    default: true

@@ -1,0 +1,58 @@
+# MBedwarsEventHost Configuration
+
+# Prevent MBedwars from automatically starting the lobby countdown when min-players is reached.
+# The match will wait in the lobby until /event start is run.
+prevent-auto-start: true
+
+# Prevent uninvited players from joining the active event arena during the lobby phase.
+# Players added via /event add will still be allowed in.
+restrict-public-join: true
+
+# Countdown duration in seconds when /event start is executed.
+# Set to 0 to start the match immediately.
+start-countdown-seconds: 0
+
+# If true, any non-event players already in the arena's waiting lobby when /event create runs will be kicked.
+clear-existing-lobby-on-create: true
+
+# How long (in seconds) a chat invite from /event invite stays valid.
+invite-expire-seconds: 60
+
+messages:
+  prefix: "&8[&bEvent&8] &r"
+  no-permission: "&cYou do not have permission to use this command."
+  player-only: "&cOnly players can run this command."
+  player-not-found: "&cPlayer &e{player} &cwas not found or is offline."
+  arena-not-found: "&cArena &e{arena} &cwas not found."
+  arena-has-issues: "&cArena &e{arena} &ccannot be used right now because it has setup issues."
+  arena-not-waiting: "&cArena &e{arena} &cis currently &e{status}&c and must be in waiting lobby."
+  event-already-active: "&cAn event is already active on arena &e{arena}&c."
+  no-active-event: "&cThere is no active event right now."
+  event-created-host: "&aEvent created on &e{arena}&a! You are in the waiting lobby as a &bHost &7(you will enter MBedwars spectator mode when &e/event start &7runs)."
+  event-created-player: "&aEvent created on &e{arena}&a! You joined the waiting lobby as a &ePlayer&a."
+  host-added-lobby: "&aAdded &e{player} &ato the waiting lobby as a &bHost&a."
+  host-added-running: "&aAdded &e{player} &ato the active match as an MBedwars &bSpectator&a."
+  host-target-notify: "&bYou have been added as an Event Host for &e{arena}&b."
+  player-added: "&aAdded &e{player} &ato the event waiting lobby."
+  player-target-notify: "&aYou were added to the event on &e{arena}&a!"
+  player-invited: "&aSent an event invite to &e{player} &7(expires in {seconds}s)."
+  invite-received: "&e{sender} &ainvited you to join the Bedwars event on &e{arena}&a! "
+  invite-button: "&b&l[Click to Join]"
+  invite-hover: "&aClick to join the event on &e{arena}"
+  no-pending-invite: "&cYou do not have a pending event invite (or it expired)."
+  player-join-failed: "&cCould not add &e{player} &cto &e{arena}&c: &f{reason}"
+  already-in-event: "&e{player} &cis already in this event."
+  cannot-add-player-running: "&cCannot add players once the match has already started."
+  no-players-to-start: "&cCannot start the event with 0 players in the waiting lobby."
+  event-started: "&aEvent match started on &e{arena}&a! MBedwars is now handling the game."
+  event-countdown-started: "&aEvent countdown set to &e{seconds}s &aon &e{arena}&a!"
+  event-start-failed: "&cCould not start the match on &e{arena}&c: &f{reason}"
+  public-join-blocked: "&cThis arena is currently reserved for a hosted event!"
+  usage: |
+    &b&lMBedwars Event Host Commands:
+    &e/event create <arena> <host|player> &7- Start an event lobby
+    &e/event host <player> &7- Add a host as spectator
+    &e/event add <player> &7- Instantly add a player to the lobby
+    &e/event invite <player> &7- Send a clickable chat invite
+    &e/event accept &7- Accept a pending event invite
+    &e/event start &7- Start the event match
