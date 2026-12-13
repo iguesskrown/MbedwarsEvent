@@ -8,7 +8,7 @@ description: Event host management addon for Marcely's Bedwars
 commands:
   event:
     description: Create, manage, and join MBedwars hosted events
-    usage: /event <create|host|add|invite|accept|start>
+    usage: /event <create|host|add|invite|accept|start|cancel>
 
 permissions:
   mbedwarsevent.admin:
@@ -20,6 +20,7 @@ permissions:
       mbedwarsevent.add: true
       mbedwarsevent.invite: true
       mbedwarsevent.start: true
+      mbedwarsevent.cancel: true
       mbedwarsevent.accept: true
   mbedwarsevent.create:
     description: Allows creating an event with /event create
@@ -35,6 +36,9 @@ permissions:
     default: op
   mbedwarsevent.start:
     description: Allows starting an event with /event start
+    default: op
+  mbedwarsevent.cancel:
+    description: Allows cancelling/resetting an active event with /event cancel
     default: op
   mbedwarsevent.accept:
     description: Allows accepting an event chat invite with /event accept

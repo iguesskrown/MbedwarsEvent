@@ -18,14 +18,16 @@ public class EventSession {
             Location location,
             GameMode gameMode,
             boolean allowFlight,
-            boolean flying
+            boolean flying,
+            boolean collidable
     ) {
         public static SavedPlayerState capture(Player player) {
             return new SavedPlayerState(
                     player.getLocation().clone(),
                     player.getGameMode(),
                     player.getAllowFlight(),
-                    player.isFlying()
+                    player.isFlying(),
+                    player.isCollidable()
             );
         }
 
@@ -36,6 +38,13 @@ public class EventSession {
                 player.setFlying(true);
             } else {
                 player.setFlying(false);
+            }
+            player.setCollidable(this.collidable);
+        }
+
+        public void restoreLocation(Player player) {
+            if (this.location != null && this.location.getWorld() != null) {
+                player.teleport(this.location);
             }
         }
     }
@@ -82,8 +91,18 @@ public class EventSession {
         this.lobbyHostStates.putIfAbsent(player.getUniqueId(), SavedPlayerState.capture(player));
     }
 
+    public boolean isLobbyHost(UUID uuid) {
+        return this.lobbyHostStates.containsKey(uuid);
+    }
+
     public SavedPlayerState removeLobbyHostState(UUID uuid) {
         return this.lobbyHostStates.remove(uuid);
+    }
+
+    public void putLobbyHostState(UUID uuid, SavedPlayerState state) {
+        if (state != null) {
+            this.lobbyHostStates.put(uuid, state);
+        }
     }
 
     public Map<UUID, SavedPlayerState> getLobbyHostStates() {

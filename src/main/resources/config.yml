@@ -47,6 +47,7 @@ messages:
   event-started: "&aEvent match started on &e{arena}&a! MBedwars is now handling the game."
   event-countdown-started: "&aEvent countdown set to &e{seconds}s &aon &e{arena}&a!"
   event-start-failed: "&cCould not start the match on &e{arena}&c: &f{reason}"
+  event-cancelled: "&eCancelled the active event on &a{arena}&e and reset the lobby."
   public-join-blocked: "&cThis arena is currently reserved for a hosted event!"
   usage: |
     &b&lMBedwars Event Host Commands:
@@ -56,3 +57,4 @@ messages:
     &e/event invite <player> &7- Send a clickable chat invite
     &e/event accept &7- Accept a pending event invite
     &e/event start &7- Start the event match
+    &e/event cancel &7- Cancel and reset the active event

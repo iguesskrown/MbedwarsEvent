@@ -141,7 +141,9 @@ public class EventHostPlugin extends JavaPlugin {
         String prefix = getConfig().getString("messages.prefix", "&8[&bEvent&8] &r");
         String raw = getConfig().getString("messages." + key, key);
         for (int i = 0; i + 1 < replacements.length; i += 2) {
-            raw = raw.replace(replacements[i], replacements[i + 1]);
+            String keyToken = replacements[i];
+            String value = replacements[i + 1] != null ? replacements[i + 1] : "";
+            raw = raw.replace(keyToken, value);
         }
         return ChatColor.translateAlternateColorCodes('&', prefix + raw);
     }

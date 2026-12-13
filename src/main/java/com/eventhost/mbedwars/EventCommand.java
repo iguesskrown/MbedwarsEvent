@@ -18,7 +18,7 @@ import java.util.Locale;
 public class EventCommand implements CommandExecutor, TabCompleter {
 
     private static final List<String> SUBCOMMANDS = Arrays.asList(
-            "create", "host", "add", "invite", "accept", "start"
+            "create", "host", "add", "invite", "accept", "start", "cancel"
     );
 
     private final EventHostPlugin plugin;
@@ -54,6 +54,8 @@ public class EventCommand implements CommandExecutor, TabCompleter {
                 return handleAccept(sender);
             case "start":
                 return handleStart(sender);
+            case "cancel":
+                return handleCancel(sender);
             default:
                 if (!hasAnyAdminPerm(sender)) {
                     this.plugin.sendMessage(sender, "no-permission");
@@ -172,6 +174,15 @@ public class EventCommand implements CommandExecutor, TabCompleter {
         return true;
     }
 
+    private boolean handleCancel(CommandSender sender) {
+        if (!hasPerm(sender, "mbedwarsevent.cancel")) {
+            this.plugin.sendMessage(sender, "no-permission");
+            return true;
+        }
+        this.eventManager.cancelEvent(sender);
+        return true;
+    }
+
     private boolean hasPerm(CommandSender sender, String permission) {
         return sender.hasPermission("mbedwarsevent.admin") || sender.hasPermission(permission);
     }
@@ -181,7 +192,8 @@ public class EventCommand implements CommandExecutor, TabCompleter {
                 || hasPerm(sender, "mbedwarsevent.host")
                 || hasPerm(sender, "mbedwarsevent.add")
                 || hasPerm(sender, "mbedwarsevent.invite")
-                || hasPerm(sender, "mbedwarsevent.start");
+                || hasPerm(sender, "mbedwarsevent.start")
+                || hasPerm(sender, "mbedwarsevent.cancel");
     }
 
     @Override

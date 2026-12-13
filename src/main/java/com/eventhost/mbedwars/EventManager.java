@@ -9,6 +9,7 @@ import de.marcely.bedwars.api.arena.KickReason;
 import de.marcely.bedwars.api.game.spectator.KickSpectatorReason;
 import de.marcely.bedwars.api.game.spectator.SpectateReason;
 import de.marcely.bedwars.api.game.spectator.Spectator;
+import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.api.chat.ClickEvent;
 import net.md_5.bungee.api.chat.HoverEvent;
 import net.md_5.bungee.api.chat.TextComponent;
@@ -19,6 +20,7 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -40,6 +42,7 @@ public class EventManager {
 
     public EventSession getActiveSession() {
         if (this.activeSession != null && !this.activeSession.getArena().exists()) {
+            restoreAllLobbyHosts(this.activeSession, true);
             this.activeSession = null;
         }
         return this.activeSession;
@@ -58,6 +61,7 @@ public class EventManager {
                 this.plugin.sendMessage(admin, "event-already-active", "{arena}", existing.getArena().getName());
                 return;
             }
+            restoreAllLobbyHosts(existing, true);
             this.activeSession = null;
         }
 
@@ -73,7 +77,14 @@ public class EventManager {
         }
 
         if (arena.getStatus() == ArenaStatus.STOPPED) {
-            arena.setStatus(ArenaStatus.LOBBY);
+            try {
+                arena.setStatus(ArenaStatus.LOBBY);
+            } catch (IllegalStateException ex) {
+                this.plugin.sendMessage(admin, "arena-not-waiting",
+                        "{arena}", arena.getName(),
+                        "{status}", arena.getStatus().name());
+                return;
+            }
         }
 
         if (arena.getStatus() != ArenaStatus.LOBBY) {
@@ -85,6 +96,7 @@ public class EventManager {
 
         if (this.plugin.getConfig().getBoolean("clear-existing-lobby-on-create", true)) {
             arena.kickAllPlayers(KickReason.ARENA_STOP);
+            arena.kickAllSpectators(KickSpectatorReason.PLUGIN);
         }
 
         removeFromAnyArena(admin);
@@ -145,7 +157,6 @@ public class EventManager {
                 this.plugin.sendMessage(target, "host-target-notify", "{arena}", arena.getName());
             }
         } else {
-            session.addHost(target.getUniqueId());
             Spectator spectator = arena.addSpectator(target, SpectateReason.PLUGIN);
             if (spectator == null && !arena.isSpectating(target)) {
                 this.plugin.sendMessage(sender, "player-join-failed",
@@ -154,6 +165,7 @@ public class EventManager {
                         "{reason}", "Could not add as spectator");
                 return;
             }
+            session.addHost(target.getUniqueId());
             this.plugin.sendMessage(sender, "host-added-running", "{player}", target.getName());
             if (!sender.equals(target)) {
                 this.plugin.sendMessage(target, "host-target-notify", "{arena}", arena.getName());
@@ -224,7 +236,8 @@ public class EventManager {
 
         TextComponent button = new TextComponent(TextComponent.fromLegacy(buttonText));
         button.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/event accept"));
-        button.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new Text(hoverText)));
+        button.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
+                new Text(new BaseComponent[]{TextComponent.fromLegacy(hoverText)})));
         message.addExtra(button);
 
         target.spigot().sendMessage(message);
@@ -267,11 +280,14 @@ public class EventManager {
 
     private boolean joinPlayerIntoLobby(EventSession session, Player target, CommandSender feedbackReceiver) {
         Arena arena = session.getArena();
-        if (session.isHost(target.getUniqueId())) {
-            session.removeHost(target.getUniqueId());
-            EventSession.SavedPlayerState saved = session.removeLobbyHostState(target.getUniqueId());
-            if (saved != null) {
-                saved.restoreAttributes(target);
+        boolean wasHost = session.isHost(target.getUniqueId());
+        EventSession.SavedPlayerState savedHostState = null;
+
+        if (wasHost) {
+            savedHostState = session.removeLobbyHostState(target.getUniqueId());
+            if (savedHostState != null) {
+                savedHostState.restoreAttributes(target);
+                savedHostState.restoreLocation(target);
             } else {
                 target.setGameMode(GameMode.SURVIVAL);
             }
@@ -281,11 +297,25 @@ public class EventManager {
 
         AddPlayerIssue issue = arena.addPlayer(target, null, AddPlayerCause.PLUGIN);
         if (issue != null) {
+            if (wasHost) {
+                if (savedHostState != null) {
+                    session.putLobbyHostState(target.getUniqueId(), savedHostState);
+                } else {
+                    session.saveLobbyHostState(target);
+                }
+                teleportHostToLobby(arena, target);
+                applyLobbyHostMode(target);
+                showHostToArenaPlayers(session, target);
+            }
             this.plugin.sendMessage(feedbackReceiver, "player-join-failed",
                     "{player}", target.getName(),
                     "{arena}", arena.getName(),
                     "{reason}", issue.getId());
             return false;
+        }
+
+        if (wasHost) {
+            session.removeHost(target.getUniqueId());
         }
         return true;
     }
@@ -314,32 +344,28 @@ public class EventManager {
         session.setStartRequested(true);
 
         if (countdownSeconds <= 0) {
-            try {
-                arena.setStatus(ArenaStatus.RUNNING);
-                this.plugin.sendMessage(sender, "event-started", "{arena}", arena.getName());
-            } catch (IllegalStateException ex) {
-                session.setStartRequested(false);
-                this.plugin.sendMessage(sender, "event-start-failed",
-                        "{arena}", arena.getName(),
-                        "{reason}", ex.getMessage() != null ? ex.getMessage() : "Conditions not met");
-            }
+            forceStartArena(sender, session, arena);
         } else {
             boolean applied = arena.setLobbyTimeRemaining(countdownSeconds, true);
             if (!applied) {
-                try {
-                    arena.setStatus(ArenaStatus.RUNNING);
-                    this.plugin.sendMessage(sender, "event-started", "{arena}", arena.getName());
-                } catch (IllegalStateException ex) {
-                    session.setStartRequested(false);
-                    this.plugin.sendMessage(sender, "event-start-failed",
-                            "{arena}", arena.getName(),
-                            "{reason}", ex.getMessage() != null ? ex.getMessage() : "Conditions not met");
-                }
+                forceStartArena(sender, session, arena);
             } else {
                 this.plugin.sendMessage(sender, "event-countdown-started",
                         "{arena}", arena.getName(),
                         "{seconds}", String.valueOf(countdownSeconds));
             }
+        }
+    }
+
+    private void forceStartArena(CommandSender sender, EventSession session, Arena arena) {
+        try {
+            arena.setStatus(ArenaStatus.RUNNING);
+            this.plugin.sendMessage(sender, "event-started", "{arena}", arena.getName());
+        } catch (IllegalStateException ex) {
+            session.setStartRequested(false);
+            this.plugin.sendMessage(sender, "event-start-failed",
+                    "{arena}", arena.getName(),
+                    "{reason}", ex.getMessage() != null ? ex.getMessage() : "Conditions not met");
         }
     }
 
@@ -361,28 +387,77 @@ public class EventManager {
             }
 
             EventSession.SavedPlayerState saved = session.removeLobbyHostState(uuid);
-            if (saved != null) {
-                saved.restoreAttributes(host);
+            if (arena.isSpectating(host)) {
+                continue;
             }
 
-            if (!arena.isSpectating(host)) {
-                arena.addSpectator(host, SpectateReason.PLUGIN);
+            if (saved != null) {
+                saved.restoreAttributes(host);
+                saved.restoreLocation(host);
+            }
+
+            Spectator spectator = arena.addSpectator(host, SpectateReason.PLUGIN);
+            if (spectator == null && !arena.isSpectating(host)) {
+                session.removeHost(uuid);
+                this.plugin.getLogger().warning("Could not promote waiting host " + host.getName()
+                        + " to spectator in arena " + arena.getName());
+                if (GameAPI.get().getHubPosition() != null) {
+                    GameAPI.get().sendToHub(host, false);
+                }
             }
         }
     }
 
     public void handleLobbyHostQuit(Player player) {
+        restoreAndRemoveLobbyHost(player);
+    }
+
+    public void releaseLobbyHostOnExternalJoin(Player player) {
+        restoreAndRemoveLobbyHost(player);
+    }
+
+    private void restoreAndRemoveLobbyHost(Player player) {
         EventSession session = getActiveSession();
         if (session == null) {
             return;
         }
         EventSession.SavedPlayerState saved = session.removeLobbyHostState(player.getUniqueId());
         if (saved != null) {
+            session.removeHost(player.getUniqueId());
             saved.restoreAttributes(player);
-            if (saved.location() != null && saved.location().getWorld() != null) {
-                player.teleport(saved.location());
-            }
+            saved.restoreLocation(player);
+            checkEmptyLobbyReset(session.getArena());
         }
+    }
+
+    public void checkEmptyLobbyReset(Arena arena) {
+        EventSession session = getActiveSession();
+        if (session == null || !session.getArena().equals(arena)) {
+            return;
+        }
+        if (arena.getStatus() == ArenaStatus.LOBBY
+                && arena.getPlayers().isEmpty()
+                && session.getLobbyHostStates().isEmpty()) {
+            handleSessionEnded(arena);
+        }
+    }
+
+    public void cancelEvent(CommandSender sender) {
+        EventSession session = getActiveSession();
+        if (session == null) {
+            this.plugin.sendMessage(sender, "no-active-event");
+            return;
+        }
+
+        Arena arena = session.getArena();
+        ArenaStatus status = arena.getStatus();
+        if (status == ArenaStatus.LOBBY || status == ArenaStatus.RUNNING || status == ArenaStatus.END_LOBBY) {
+            arena.kickAllPlayers(KickReason.ARENA_STOP);
+            arena.kickAllSpectators(KickSpectatorReason.PLUGIN);
+        }
+
+        handleSessionEnded(arena);
+        this.plugin.sendMessage(sender, "event-cancelled", "{arena}", arena.getName());
     }
 
     public void handleSessionEnded(Arena arena) {
@@ -406,14 +481,84 @@ public class EventManager {
         session.addHost(host.getUniqueId());
         session.saveLobbyHostState(host);
 
-        Arena arena = session.getArena();
+        teleportHostToLobby(session.getArena(), host);
+        applyLobbyHostMode(host);
+        showHostToArenaPlayers(session, host);
+
+        Bukkit.getScheduler().runTask(this.plugin, () -> {
+            EventSession current = getActiveSession();
+            if (current == session && host.isOnline()
+                    && current.isLobbyHost(host.getUniqueId())
+                    && current.getArena().getStatus() == ArenaStatus.LOBBY) {
+                applyLobbyHostMode(host);
+                showHostToArenaPlayers(current, host);
+            }
+        });
+    }
+
+    public void teleportHostToLobby(Arena arena, Player host) {
         Location lobbyLocation = arena.getLobbyLocation();
         if (lobbyLocation != null && lobbyLocation.getWorld() != null) {
             host.teleport(lobbyLocation);
         } else {
             arena.teleportHere(host, false);
         }
-        host.setGameMode(GameMode.SPECTATOR);
+        host.setFallDistance(0f);
+        host.setFireTicks(0);
+    }
+
+    private void applyLobbyHostMode(Player host) {
+        host.setGameMode(GameMode.ADVENTURE);
+        host.setAllowFlight(true);
+        host.setFlying(true);
+        host.setCollidable(false);
+        host.setFallDistance(0f);
+        host.setFireTicks(0);
+    }
+
+    public void showLobbyHostsToPlayer(Arena arena, Player viewer) {
+        EventSession session = getActiveSession();
+        if (session == null || !session.getArena().equals(arena) || !viewer.isOnline()) {
+            return;
+        }
+        for (UUID hostId : session.getLobbyHostStates().keySet()) {
+            Player host = Bukkit.getPlayer(hostId);
+            if (host != null && host.isOnline() && !host.equals(viewer)) {
+                ensureVisiblePair(viewer, host);
+            }
+        }
+    }
+
+    private void showHostToArenaPlayers(EventSession session, Player host) {
+        if (!host.isOnline()) {
+            return;
+        }
+        for (Player player : session.getArena().getPlayers()) {
+            if (player.isOnline() && !player.equals(host)) {
+                ensureVisiblePair(player, host);
+            }
+        }
+        for (UUID otherId : session.getLobbyHostStates().keySet()) {
+            Player other = Bukkit.getPlayer(otherId);
+            if (other != null && other.isOnline() && !other.equals(host)) {
+                ensureVisiblePair(other, host);
+            }
+        }
+    }
+
+    private void ensureVisiblePair(Player a, Player b) {
+        revealPlayer(a, b);
+        revealPlayer(b, a);
+    }
+
+    private void revealPlayer(Player viewer, Player target) {
+        viewer.showPlayer(this.plugin, target);
+        if (!viewer.canSee(target)) {
+            Plugin mbedwars = Bukkit.getPluginManager().getPlugin("MBedwars");
+            if (mbedwars != null) {
+                viewer.showPlayer(mbedwars, target);
+            }
+        }
     }
 
     private void restoreAllLobbyHosts(EventSession session, boolean preferHub) {
@@ -428,8 +573,8 @@ public class EventManager {
             saved.restoreAttributes(host);
             if (preferHub && GameAPI.get().getHubPosition() != null) {
                 GameAPI.get().sendToHub(host, false);
-            } else if (saved.location() != null && saved.location().getWorld() != null) {
-                host.teleport(saved.location());
+            } else {
+                saved.restoreLocation(host);
             }
         }
     }

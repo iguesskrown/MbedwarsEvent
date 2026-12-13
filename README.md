@@ -22,11 +22,12 @@ An event hosting add-on for **Marcely's Bedwars (MBedwars)** on Minecraft **1.21
 | `/event invite <player>` | Send a clickable chat invite to a player | `mbedwarsevent.invite` | `op` |
 | `/event accept` | Accept a pending chat invite | `mbedwarsevent.accept` | `true` |
 | `/event start` | Start the event match (handled by MBedwars afterwards) | `mbedwarsevent.start` | `op` |
+| `/event cancel` | Cancel and reset the active event | `mbedwarsevent.cancel` | `op` |
 
 `mbedwarsevent.admin` (`op`) grants all permissions.
 
 ## Installation
-1. Download `MBedwarsEventHost-1.0.1.jar` from the **Releases** page.
+1. Download `MBedwarsEventHost-1.0.2.jar` from the **Releases** page.
 2. Place it inside your server's `/plugins/` directory alongside `MBedwars`.
 3. Restart your server and customize `/plugins/MBedwars/add-ons/EventHost/config.yml` if needed.
 
@@ -34,4 +35,4 @@ An event hosting add-on for **Marcely's Bedwars (MBedwars)** on Minecraft **1.21
 ```bash
 mvn clean package
 ```
-The compiled JAR will be output to `target/MBedwarsEventHost-1.0.1.jar`.
+The compiled JAR will be output to `target/MBedwarsEventHost-1.0.2.jar`.
