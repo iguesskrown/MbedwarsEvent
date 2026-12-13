@@ -26,12 +26,12 @@ An event hosting add-on for **Marcely's Bedwars (MBedwars)** on Minecraft **1.21
 `mbedwarsevent.admin` (`op`) grants all permissions.
 
 ## Installation
-1. Download `MBedwarsEventHost-1.0.0.jar` from the **Releases** page.
+1. Download `MBedwarsEventHost-1.0.1.jar` from the **Releases** page.
 2. Place it inside your server's `/plugins/` directory alongside `MBedwars`.
-3. Restart your server and customize `/plugins/MBedwarsEventHost/config.yml` if needed.
+3. Restart your server and customize `/plugins/MBedwars/add-ons/EventHost/config.yml` if needed.
 
 ## Building from Source
 ```bash
 mvn clean package
 ```
-The compiled JAR will be output to `target/MBedwarsEventHost-1.0.0.jar`.
+The compiled JAR will be output to `target/MBedwarsEventHost-1.0.1.jar`.
